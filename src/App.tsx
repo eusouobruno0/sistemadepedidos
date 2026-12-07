@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Navbar, NavigationTab } from './components/Navbar';
 import { PedidoForm } from './components/PedidoForm';
 import { PedidoPrintView } from './components/PedidoPrintView';
@@ -39,7 +39,10 @@ import {
 import { formatCurrency } from './utils/formatters';
 
 export default function App() {
-  const [loadingData, setLoadingData] = useState<boolean>(false);
+  const [loadingData, setLoadingData] = useState<boolean>(true);
+  const [dadosCarregados, setDadosCarregados] = useState(false);
+  const [erroConexao, setErroConexao] = useState(false);
+  const consultaAtual = useRef(0);
 
   // Navegação
   const [currentTab, setCurrentTab] = useState<NavigationTab>('relatorios');
@@ -84,6 +87,7 @@ export default function App() {
 
   // Carregar todos os dados operacionais do Supabase imediatamente ao abrir a aplicação
   const carregarDados = useCallback(async () => {
+    const consulta = ++consultaAtual.current;
     setLoadingData(true);
     try {
       const [
@@ -104,6 +108,9 @@ export default function App() {
         PedidoService.getAll(),
       ]);
 
+      if (consulta !== consultaAtual.current) return;
+      setDadosCarregados(true);
+      setErroConexao(false);
       setClientes(clientesData);
       setTransportadoras(transportadorasData);
       setProdutos(produtosData);
@@ -113,20 +120,29 @@ export default function App() {
       setPedidos(pedidosData);
       setPedidosLixeira(PedidoService.getLixeira());
 
-      if (!pedidoSelecionado && pedidosData.length > 0) {
-        setPedidoSelecionado(pedidosData[0]);
-      }
+      setPedidoSelecionado(prev => prev ? (pedidosData.find(p => p.id === prev.id) || null) : (pedidosData[0] || null));
     } catch (err: any) {
+      if (consulta !== consultaAtual.current) return;
+      setErroConexao(true);
       console.error('Erro ao carregar dados do Supabase:', err);
       showToast(err.message || 'Falha ao sincronizar dados com o Supabase.', 'erro');
     } finally {
-      setLoadingData(false);
+      if (consulta === consultaAtual.current) setLoadingData(false);
     }
-  }, [pedidoSelecionado, showToast]);
+  }, [showToast]);
 
   useEffect(() => {
     carregarDados();
+    const reconectar = () => { void carregarDados(); };
+    window.addEventListener('online', reconectar);
+    return () => { window.removeEventListener('online', reconectar); ++consultaAtual.current; };
   }, [carregarDados]);
+
+  useEffect(() => {
+    if (!erroConexao || loadingData) return;
+    const timer = window.setTimeout(() => { void carregarDados(); }, 15000);
+    return () => window.clearTimeout(timer);
+  }, [erroConexao, loadingData, carregarDados]);
 
   // Handlers para Pedidos
   const handleNovoPedido = (_tipo: TipoDocumento = 'PEDIDO') => {
@@ -214,14 +230,7 @@ export default function App() {
       showToast(`Pedido ${pedido?.numero || ''} excluído e movido para a Lixeira.`, 'sucesso');
     } catch (err: any) {
       console.error('Erro ao excluir pedido:', err);
-      // Fallback seguro: garante remoção imediata da interface e envio para a lixeira
-      setPedidos((prev) => prev.filter((p) => p.id !== id));
-      setPedidosLixeira(PedidoService.getLixeira());
-      if (pedidoSelecionado?.id === id) {
-        setPedidoSelecionado(null);
-      }
-      setPedidoParaExcluir(null);
-      showToast(`Pedido ${pedido?.numero || ''} movido para a Lixeira.`, 'sucesso');
+      showToast('Não foi possível confirmar a exclusão. Verifique a conexão e tente novamente.', 'erro');
     } finally {
       setIsExcluindo(false);
     }
@@ -497,6 +506,11 @@ export default function App() {
         </div>
       )}
 
+      {erroConexao && (
+        <div role="alert" className="no-print bg-amber-50 text-amber-900 px-4 py-2 text-center text-sm">
+          Falha de sincronização. {dadosCarregados ? 'Exibindo os últimos dados carregados.' : 'Aguardando conexão com o banco.'} <button className="underline" onClick={() => void carregarDados()}>Tentar novamente</button>
+        </div>
+      )}
       {/* Notificação Toast */}
       {toastMsg && (
         <div className="no-print fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-5 duration-200">
@@ -523,6 +537,7 @@ export default function App() {
 
       {/* Conteúdo Principal (espaçamento inferior extra para navegação mobile) */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-28 sm:pb-12">
+        {!dadosCarregados ? <p role="status" className="text-center py-8">{erroConexao ? 'Não foi possível carregar os dados. Tente novamente.' : 'Carregando dados do sistema...'}</p> : <>
         {currentTab === 'novo' && (
           <PedidoForm
             pedidoParaEditar={pedidoParaEditar}
@@ -598,6 +613,7 @@ export default function App() {
             onExcluirDefinitivoLixeira={handleExcluirDefinitivo}
           />
         )}
+        </>}
       </main>
 
       {/* MODAL DE AJUDA: LIBERAÇÃO DE EDIÇÃO OU EXCLUSÃO NO SUPABASE */}
