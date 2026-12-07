@@ -70,7 +70,7 @@ export const AuthService = {
 // ============================================================================
 export const ClienteService = {
   async getAll(): Promise<Cliente[]> {
-    if (!supabase) return [];
+    if (!supabase) throw new Error('Banco de dados indisponível. Verifique a conexão.');
     const { data, error } = await supabase
       .from('clientes')
       .select('*')
@@ -230,7 +230,7 @@ export const ClienteService = {
 // ============================================================================
 export const RepresentadaService = {
   async getAll(): Promise<Representada[]> {
-    if (!supabase) return [];
+    if (!supabase) throw new Error('Banco de dados indisponível. Verifique a conexão.');
     const { data, error } = await supabase
       .from('representadas')
       .select('*')
@@ -334,7 +334,7 @@ export const RepresentadaService = {
 // ============================================================================
 export const ProdutoService = {
   async getAll(): Promise<Produto[]> {
-    if (!supabase) return [];
+    if (!supabase) throw new Error('Banco de dados indisponível. Verifique a conexão.');
     const { data, error } = await supabase
       .from('produtos')
       .select('*')
@@ -441,7 +441,7 @@ export const ProdutoService = {
 // ============================================================================
 export const TransportadoraService = {
   async getAll(): Promise<Transportadora[]> {
-    if (!supabase) return [];
+    if (!supabase) throw new Error('Banco de dados indisponível. Verifique a conexão.');
     const { data, error } = await supabase
       .from('transportadoras')
       .select('*')
@@ -524,7 +524,7 @@ export const TransportadoraService = {
 // ============================================================================
 export const FormaPagamentoService = {
   async getAll(): Promise<CondicaoPagamento[]> {
-    if (!supabase) return [];
+    if (!supabase) throw new Error('Banco de dados indisponível. Verifique a conexão.');
     const { data, error } = await supabase
       .from('formas_pagamento')
       .select('*')
@@ -591,7 +591,7 @@ export const FormaPagamentoService = {
 // ============================================================================
 export const RepresentanteService = {
   async getAll(): Promise<Representante[]> {
-    if (!supabase) return [];
+    if (!supabase) throw new Error('Banco de dados indisponível. Verifique a conexão.');
     const { data, error } = await supabase
       .from('representantes')
       .select('*')
@@ -666,7 +666,7 @@ export const RepresentanteService = {
 // ============================================================================
 export const PedidoService = {
   async getAll(): Promise<Pedido[]> {
-    if (!supabase) return [];
+    if (!supabase) throw new Error('Banco de dados indisponível. Verifique a conexão.');
     // Busca pedidos com joins nas tabelas vinculadas
     const { data: pedidosRows, error: pError } = await supabase
       .from('pedidos')
