@@ -562,7 +562,7 @@ export const RelatoriosView: React.FC<RelatoriosViewProps> = ({
           {/* Filtros rápidos de comissão */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
             <div className="flex flex-col lg:flex-row lg:items-end gap-3">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
                 <div>
                   <label className="block text-2xs font-bold text-slate-500 uppercase mb-1">Data início</label>
                   <input type="date" value={dataInicio} onChange={(e) => setDataInicio(e.target.value)} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold" />
@@ -578,8 +578,15 @@ export const RelatoriosView: React.FC<RelatoriosViewProps> = ({
                     {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
                   </select>
                 </div>
+                <div>
+                  <label className="block text-2xs font-bold text-slate-500 uppercase mb-1">Representada / Marca</label>
+                  <select value={filtroRepresentada} onChange={(e) => setFiltroRepresentada(e.target.value)} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+                    <option value="TODOS">Todas as Representadas</option>
+                    {representadas.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
+                  </select>
+                </div>
               </div>
-              <button type="button" onClick={() => { setDataInicio(''); setDataFim(''); setFiltroVendedor('TODOS'); }} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">Limpar filtros</button>
+              <button type="button" onClick={() => { setDataInicio(''); setDataFim(''); setFiltroVendedor('TODOS'); setFiltroRepresentada('TODOS'); setFiltroCondicao('TODOS'); setFiltroSituacaoComercial('TODOS'); }} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">Limpar filtros</button>
             </div>
           </div>
 
@@ -647,7 +654,7 @@ export const RelatoriosView: React.FC<RelatoriosViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead><tr className="bg-slate-100/80 text-slate-700 font-bold border-b border-slate-200">
-                  <th className="py-3 px-4">Pedido</th><th className="py-3 px-4">Data</th><th className="py-3 px-4">Cliente</th><th className="py-3 px-4">Vendedor</th><th className="py-3 px-4 text-right">Base sem IPI</th><th className="py-3 px-3 text-center">%</th><th className="py-3 px-4 text-right text-purple-700">Comissão</th>
+                  <th className="py-3 px-4">Pedido</th><th className="py-3 px-4">Data</th><th className="py-3 px-4">Cliente</th><th className="py-3 px-4">Vendedor</th><th className="py-3 px-4">Representada</th><th className="py-3 px-4 text-right">Base sem IPI</th><th className="py-3 px-3 text-center">%</th><th className="py-3 px-4 text-right text-purple-700">Comissão</th>
                 </tr></thead>
                 <tbody className="divide-y divide-slate-100">
                   {[...pedidosFechadosEfetivos, ...pedidosEnviadosPipeline].map((p) => {
@@ -658,12 +665,13 @@ export const RelatoriosView: React.FC<RelatoriosViewProps> = ({
                       <td className="py-3 px-4 whitespace-nowrap">{formatDateBR(p.dataCadastro)}</td>
                       <td className="py-3 px-4 font-semibold text-slate-800">{p.cliente?.razaoSocial || p.cliente?.nomeFantasia || 'Cliente não identificado'}</td>
                       <td className="py-3 px-4">{p.vendedor.nome}</td>
+                      <td className="py-3 px-4">{p.empresaEmissora.nome}</td>
                       <td className="py-3 px-4 text-right font-mono font-bold">{formatCurrency(p.totalItens || 0)}</td>
                       <td className="py-3 px-3 text-center font-mono">{taxa}%</td>
                       <td className={`py-3 px-4 text-right font-mono font-black ${p.situacaoComercial === 'Fechado' ? 'text-purple-800' : 'text-amber-700'}`}><div>{formatCurrency(comissao)}</div><div className="text-[10px] font-sans font-bold uppercase">{p.situacaoComercial === 'Fechado' ? 'Efetiva' : 'Potencial'}</div></td>
                     </tr>;
                   })}
-                  {pedidosFechadosEfetivos.length === 0 && pedidosEnviadosPipeline.length === 0 && <tr><td colSpan={7} className="py-10 text-center text-slate-400">Nenhum pedido encontrado neste período.</td></tr>}
+                  {pedidosFechadosEfetivos.length === 0 && pedidosEnviadosPipeline.length === 0 && <tr><td colSpan={8} className="py-10 text-center text-slate-400">Nenhum pedido encontrado neste período.</td></tr>}
                 </tbody>
               </table>
             </div>
