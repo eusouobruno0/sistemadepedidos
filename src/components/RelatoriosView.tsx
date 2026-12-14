@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import jsPDF from 'jspdf';
 import {
   FileText,
   DollarSign,
@@ -103,7 +104,7 @@ export const RelatoriosView: React.FC<RelatoriosViewProps> = ({
 
   // PROPOSTAS EM NEGOCIAÇÃO: Pedidos com situação comercial ENVIADO (pipeline)
   const pedidosEnviadosPipeline = useMemo(() => {
-    return pedidosFiltrados.filter((p) => p.situacaoComercial === 'Enviado');
+    return pedidosFiltrados.filter((p) => p.situacaoComercial === 'Enviado' && p.status !== 'Cancelado');
   }, [pedidosFiltrados]);
 
   // CANCELADOS: Separados e nunca somados como venda efetivada
@@ -276,6 +277,62 @@ export const RelatoriosView: React.FC<RelatoriosViewProps> = ({
 
     return Array.from(mapa.values());
   }, [pedidosFechadosEfetivos]);
+
+  const exportarComissoesPdf = () => {
+    try {
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+      const moeda = (v: number) => formatCurrency(v).replace(/\s/g, ' ');
+      const linhas = [...pedidosFechadosEfetivos, ...pedidosEnviadosPipeline.filter(p => p.status !== 'Cancelado')];
+      const potencial = linhas.filter(p => p.situacaoComercial === 'Enviado').reduce((a,p) => a + (p.totalItens || 0) * (p.vendedor.comissaoPadrao || 5) / 100, 0);
+      const marca = filtroRepresentada === 'TODOS' ? 'Todas' : representadas.find(r => r.id === filtroRepresentada)?.nome || filtroRepresentada;
+      const vendedor = filtroVendedor === 'TODOS' ? 'Todos' : vendedores.find(v => v.id === filtroVendedor)?.nome || filtroVendedor;
+      const periodo = (dataInicio ? formatDateBR(dataInicio) : 'Sem início') + ' a ' + (dataFim ? formatDateBR(dataFim) : 'Sem fim');
+      const larguras = [22, 24, 59, 38, 38, 31, 12, 31, 18];
+      const titulos = ['Pedido','Data','Cliente','Vendedor','Representada','Base sem IPI','%','Comissão','Tipo'];
+      let y = 0;
+      const cabecalho = () => {
+        pdf.setFillColor(30, 41, 59); pdf.rect(10, 10, 277, 19, 'F');
+        pdf.setTextColor(255); pdf.setFont('helvetica','bold'); pdf.setFontSize(16);
+        pdf.text('DCT | Relatório de comissões', 15, 22);
+        pdf.setTextColor(30,41,59); pdf.setFont('helvetica','normal'); pdf.setFontSize(9);
+        const filtros = pdf.splitTextToSize('Período: ' + periodo + ' | Representada: ' + marca + ' | Vendedor: ' + vendedor + ' | Situação: ' + filtroSituacaoComercial + ' | Condição: ' + filtroCondicao, 273);
+        pdf.text(filtros, 10, 35);
+        y = 35 + filtros.length * 4 + 3;
+        pdf.setFont('helvetica','bold');
+        pdf.text('Efetiva: ' + moeda(totais.totalComissao) + '    |    Potencial: ' + moeda(potencial) + '    |    Base efetiva: ' + moeda(totais.baseItensFechados) + '    |    Fechados: ' + totais.qtdFechados, 10, y);
+        y += 5;
+        pdf.setFillColor(226,232,240); pdf.rect(10,y,273,8,'F');
+        pdf.setFontSize(8);
+        let x = 10;
+        titulos.forEach((t,i) => { pdf.text(t,x+1,y+5); x += larguras[i]; });
+        y += 8;
+        pdf.setFont('helvetica','normal');
+      };
+      cabecalho();
+      linhas.forEach((p,i) => {
+        const taxa = p.vendedor.comissaoPadrao || 5;
+        const valores = [String(p.numero || 'RASCUNHO'), formatDateBR(p.dataCadastro), p.cliente?.razaoSocial || p.cliente?.nomeFantasia || 'Não identificado', p.vendedor.nome, p.empresaEmissora.nome, moeda(p.totalItens || 0), taxa + '%', moeda((p.totalItens || 0)*taxa/100), p.situacaoComercial === 'Fechado' ? 'Efetiva' : 'Potencial'];
+        const partes = valores.map((v,j) => pdf.splitTextToSize(String(v || ''), larguras[j]-2) as string[]);
+        const altura = Math.max(8, ...partes.map(v => v.length*3.5+3));
+        if (y + altura > 193) { pdf.addPage(); cabecalho(); }
+        if (i % 2 === 0) { pdf.setFillColor(248,250,252); pdf.rect(10,y,273,altura,'F'); }
+        let x = 10;
+        partes.forEach((v,j) => { pdf.text(v,x+1,y+4); x += larguras[j]; });
+        y += altura;
+      });
+      if (!linhas.length) pdf.text('Nenhum pedido encontrado para os filtros selecionados.', 12, y+6);
+      const paginas = pdf.getNumberOfPages();
+      for (let i=1;i<=paginas;i++) {
+        pdf.setPage(i); pdf.setFontSize(8); pdf.setTextColor(100);
+        pdf.text('Comissão calculada sobre os itens, sem IPI. Potencial não integra o total efetivo.', 10, 202);
+        pdf.text(i + ' / ' + paginas, 287, 202, { align: 'right' });
+      }
+      pdf.save('Comissoes-' + marca.replace(/[^a-zA-Z0-9_-]+/g,'-') + '-' + new Date().toISOString().slice(0,10) + '.pdf');
+    } catch (erro) {
+      console.error('Erro ao exportar comissões', erro);
+      window.alert('Não foi possível gerar o PDF. Tente novamente.');
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -559,6 +616,11 @@ export const RelatoriosView: React.FC<RelatoriosViewProps> = ({
       {/* 3. SUB-ABA: COMISSÕES */}
       {subAba === 'comissoes' && (
         <div className="space-y-5">
+          <div className="flex justify-end">
+            <button type="button" onClick={exportarComissoesPdf} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold">
+              <FileText className="w-4 h-4" /> Exportar PDF
+            </button>
+          </div>
           {/* Filtros rápidos de comissão */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
             <div className="flex flex-col lg:flex-row lg:items-end gap-3">
